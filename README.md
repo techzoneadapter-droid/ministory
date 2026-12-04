@@ -88,6 +88,6 @@ Nhánh GitHub này có Vercel Functions và dùng Turso (libSQL) để lưu bề
    - `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` từ database riêng.
    - `ADMIN_PASSWORD` do bạn chọn, tối thiểu 16 ký tự.
    - `SESSION_SECRET` và `CRON_SECRET` là hai khóa ngẫu nhiên khác nhau, ít nhất 32 ký tự.
-3. Trước khi mở dashboard, chạy `npm ci` rồi `npm run db:migrate:vercel` từ máy có cài hai biến Turso trong môi trường. Có thể lưu chúng trong `.env.local` và chạy `node --env-file=.env.local scripts/migrate-vercel.mjs`. File bí mật được Git bỏ qua.
-4. Deploy, thử đăng nhập, thêm một website thử nghiệm và kiểm tra một phiên. Khi chuyển tracking của website thật, sao chép thẻ script từ dashboard Vercel để nó trỏ đúng domain mới.
+3. Bật **Automatically expose System Environment Variables** trong phần Environment Variables. Build Production chạy migration tự động khi có hai biến Turso. Có thể chạy migration thủ công bằng `node --env-file=.env.local scripts/migrate-vercel.mjs` nếu cần.
+4. Redeploy bản mới nhất sau khi lưu biến môi trường, thử đăng nhập, thêm một website thử nghiệm và kiểm tra một phiên. Khi chuyển tracking của website thật, sao chép thẻ script từ dashboard Vercel để nó trỏ đúng domain mới.
 5. Cron Vercel kiểm tra lúc 07:00 giờ Việt Nam mỗi ngày. Tác vụ dùng khóa `CRON_SECRET` và chỉ dọn một lần mỗi chu kỳ 48 giờ. Phiên đủ 48 giờ kể từ khi kết thúc mới đủ điều kiện xóa.
