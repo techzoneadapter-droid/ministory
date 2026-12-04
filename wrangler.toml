@@ -1,0 +1,26 @@
+name = "ministory"
+main = "src/worker.js"
+compatibility_date = "2026-11-01"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ministory"
+database_id = "00000000-0000-0000-0000-000000000001"
+
+[[ratelimits]]
+name = "INGEST_LIMIT"
+namespace_id = "18101"
+simple = { limit = 90, period = 60 }
+
+[[ratelimits]]
+name = "LOGIN_LIMIT"
+namespace_id = "18102"
+simple = { limit = 5, period = 60 }
+
+[triggers]
+crons = ["0 * * * *"]
