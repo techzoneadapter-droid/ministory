@@ -1,45 +1,93 @@
 import { record } from 'rrweb';
 import { sanitize } from './privacy.js';
-import { metadata, safeLabel } from './core.js';
+import { metadata, safeLabel, ONLINE } from './core.js';
 
 const script=document.currentScript;
 if (script?.dataset.key && !window.ministory && typeof crypto.randomUUID==='function') setup(script);
 function setup(config) {
   const endpoint=new URL('/ingest',config.src).href;
   let running=false, stopRecord, timer, id, seq, queue, pending, end, started, current;
-  let listeners, signals, flush;
+  let listeners, signals, flush, acknowledged;
+  const storageKey='ministory:session:'+endpoint+':'+config.dataset.key;
   const allowed=()=>navigator.doNotTrack!=='1' && navigator.globalPrivacyControl!==true;
+  function savedSession() {
+    try {
+      const value=JSON.parse(sessionStorage.getItem(storageKey));
+      if (value && Number.isInteger(value.seq) && value.seq>0 && value.seq<2490 &&
+          Date.now()-value.last<ONLINE && /^[0-9a-f-]{36}$/i.test(value.id)) return value;
+    } catch {}
+    return null;
+  }
+  function remember() {
+    if (!acknowledged || end) return;
+    try { sessionStorage.setItem(storageKey,JSON.stringify({id,seq,last:Date.now()})); } catch {}
+  }
+  function forget() {
+    try { sessionStorage.removeItem(storageKey); } catch {}
+  }
+  function payload(batch) {
+    return JSON.stringify({...batch,id,token:config.dataset.key,url:current.url,
+      width:current.width,height:current.height,source:current.source});
+  }
+  function drain(beacon=false) {
+    const events=[];
+    let bytes=0;
+    const limit=beacon?14000:900000;
+    if (beacon && (!queue.length || queue[0].size>limit || seq>=2490)) return null;
+    while(queue.length && events.length<200 && (bytes+queue[0].size<limit || !events.length)) {
+      const next=queue.shift();
+      events.push(next.event);
+      bytes+=next.size;
+    }
+    const batch={seq:seq++,events,end:end && !queue.length};
+    remember();
+    return batch;
+  }
+  function onPageHide() {
+    if (!running || end) return;
+    // Keep the session resumable across page loads and let heartbeat expiry close it.
+    const batch=pending ?? drain();
+    const body=payload(batch);
+    const sendOnExit = value => {
+      const data=new Blob([value],{type:'text/plain'});
+      if (data.size>=60000) return;
+      if (!navigator.sendBeacon?.(endpoint,data)) {
+        fetch(endpoint,{method:'POST',body:data,keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{});
+      }
+    };
+    sendOnExit(body);
+    if (acknowledged && pending) {
+      const extra=drain(true);
+      if (extra) sendOnExit(payload(extra));
+    }
+  }
   function send(closing=false) {
     if (!running) return;
-    if (closing) end=true;
-    if (!pending) {
-      const events=[];
-      let bytes=0;
-      while(queue.length && events.length<200 && (bytes+queue[0].size<900_000 || !events.length)) {
-        const next=queue.shift();
-        events.push(next.event);
-        bytes+=next.size;
-      }
-      pending={seq,events,end:end && !queue.length};
+    if (closing) {
+      end=true;
+      forget();
     }
-    const payload=JSON.stringify({...pending,id,token:config.dataset.key,url:current.url,
-      width:current.width,height:current.height,source:current.source});
-    if (closing && seq>0 && payload.length<15000) {
-      navigator.sendBeacon(endpoint,new Blob([payload],{type:'text/plain'}));
-    }
+    if (!pending) pending=drain();
+    const body=payload(pending);
     if (started) return;
     started=true;
     const active=id;
-    fetch(endpoint,{method:'POST',body:payload,credentials:'omit',referrerPolicy:'no-referrer',
-      keepalive:payload.length<15000,headers:{'Content-Type':'text/plain'}})
+    fetch(endpoint,{method:'POST',body,credentials:'omit',referrerPolicy:'no-referrer',
+      keepalive:new Blob([body]).size<60000,headers:{'Content-Type':'text/plain'}})
       .then(async response=>{
         if (active!==id) return;
-        if (response.status===403 || response.status===413 || response.status===400) { halt(); return; }
+        if (response.status===403 || response.status===413 || response.status===400) { forget(); halt(); return; }
         if (!response.ok) return;
         const result=await response.json();
-        if (!result.ok) { halt(); return; }
+        if (!result.ok) {
+          const retry=acknowledged;
+          forget();halt();
+          if(retry) start();
+          return;
+        }
         if (pending.end) { halt(); return; }
-        seq++;
+        acknowledged=true;
+        remember();
         pending=null;
       }).catch(()=>{}).finally(()=>{
         if (active!==id) return;
@@ -73,7 +121,9 @@ function setup(config) {
   }
   function start() {
     if (running || !allowed()) return;
-    id=crypto.randomUUID(); seq=0; queue=[]; signals=new Map(); pending=null; end=false; started=false; running=true;
+    const previous=savedSession();
+    acknowledged=Boolean(previous);
+    id=previous?.id ?? crypto.randomUUID(); seq=previous?.seq ?? 0; queue=[]; signals=new Map(); pending=null; end=false; started=false; running=true;
     let source='';
     try { source=new URL(document.referrer).hostname; } catch {}
     const keys=(config.dataset.campaignKeys || '').split(',').filter(Boolean);
@@ -94,7 +144,7 @@ function setup(config) {
       const button=e.target instanceof Element && e.target.closest('button,input');
       if (button?.form && /^(submit|image)$/.test(button.type)) signal('submitted');
     },options);
-    addEventListener('pagehide',()=>send(true),options);
+    addEventListener('pagehide',onPageHide,options);
     document.addEventListener('visibilitychange',()=>{if(document.hidden && queue.length) send();},options);
     stopRecord=record({
       emit, maskAllInputs:false, maskInputOptions:{password:true},
@@ -105,7 +155,7 @@ function setup(config) {
     timer=setInterval(()=>{
       if (seq>=2490) { send(true); return; }
       send();
-    },25000);
+    },7000);
     send();
   }
   window.ministory={
