@@ -41,6 +41,13 @@ export async function handle(request, environment=process.env, overrideDb) {
     return Response.json({error:'Chưa cấu hình đăng nhập ministory'},{status:503});
   }
   if (url.pathname === '/api/ingest') url.pathname='/ingest';
+  if (url.pathname === '/api/replay' && request.method === 'GET') {
+    const id = url.searchParams.get('replayId');
+    const part = url.searchParams.get('replayPart');
+    if (id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) && (part === null || /^\d{1,8}$/.test(part))) {
+      url.pathname = '/api/replay/' + id + (part === null ? '' : '/' + part);
+    }
+  }
   const forwarded = new Request(url, request);
   forwarded.headers.delete('CF-Connecting-IP');
   const ip=ipAddress(request);

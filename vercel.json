@@ -4,6 +4,14 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/replay/:id/:part",
+      "destination": "/api/replay?replayId=:id&replayPart=:part"
+    },
+    {
+      "source": "/api/replay/:id",
+      "destination": "/api/replay?replayId=:id"
+    },
+    {
       "source": "/ingest",
       "destination": "/api/ingest"
     }

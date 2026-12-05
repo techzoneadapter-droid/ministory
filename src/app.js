@@ -28,6 +28,9 @@ async function api(path,options={}) {
   if (response.ok && response.headers.get('content-type')==='application/gzip') {
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip'))).json();
   }
+  if (!(response.headers.get('content-type') || '').includes('application/json')) {
+    throw new Error(response.status===404 ? 'Không tìm thấy bản ghi hoặc đường dẫn phát lại.' : 'Máy chủ trả về dữ liệu không hợp lệ ('+response.status+').');
+  }
   const result=await response.json();
   if (!response.ok) {
     if (response.status===401 && path!=='login') renderLogin();
