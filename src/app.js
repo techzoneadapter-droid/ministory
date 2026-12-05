@@ -109,13 +109,11 @@ function formLabel(row) {
   if (row.failed) tags.push('Thất bại');
   return tags.join(' · ') || 'Chưa điền';
 }
+let filterTimer, filterRequest;
 async function list() {
   const ticket=generation;
   const [result,sites,dashboard]=await Promise.all([api('sessions?'+query()),api('sites'),api('dashboard')]);
   if (ticket!==generation) return;
-  sessions=result.list;
-  const max=Math.max(1,Math.ceil(result.total/25));
-  pageCount=max;
   const dynamic=(i)=>dashboard.groups[i].map(x=>[x.value||'__empty__',x.label||'Chưa xác định']);
   const suggestions=(name,group)=>`<datalist id="${name}">${dynamic(group).filter(([value])=>value!=='__empty__').map(([value])=>option(value,value)).join('')}</datalist>`;
   document.querySelector('#body').innerHTML=heading('Phiên truy cập','Lọc và phát lại phiên trên từng website.')+`<section class="panel">
@@ -130,13 +128,56 @@ async function list() {
   ${select('online','Trạng thái',[['','Tất cả'],['yes','Đang online'],['no','Đã thoát']])}
   ${select('form','Tương tác form',[['','Tất cả'],...Object.entries(states)])}
   ${select('sort','Sắp xếp',[['','Mới nhất'],['old','Cũ nhất'],['long','Thời lượng dài nhất']])}
-  </div><div class="actions"><button class="primary">Áp dụng</button><button type="button" data-reset>Xóa bộ lọc</button><button type="button" class="danger" data-delete disabled>Xóa phiên đã chọn</button></div></form>
-  <div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Chọn tất cả phiên"></th><th>Truy cập</th><th>Website / chiến dịch</th><th>Thiết bị</th><th>Khu vực</th><th>Thời lượng</th><th>Form</th><th></th></tr></thead>
+  </div><div class="actions"><button type="button" data-reset>Xóa bộ lọc</button><button type="button" class="danger" data-delete disabled>Xóa phiên đã chọn</button></div></form>
+  <div id="session-results"></div></section>`;
+  renderSessionResults(result);
+}
+function renderSessionResults(result) {
+  sessions=result.list;
+  const max=Math.max(1,Math.ceil(result.total/25));
+  pageCount=max;
+  document.querySelector('#session-results').innerHTML=`<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Chọn tất cả phiên"></th><th>Truy cập</th><th>Website / chiến dịch</th><th>Thiết bị</th><th>Khu vực</th><th>Thời lượng</th><th>Form</th><th></th></tr></thead>
   <tbody>${sessions.map((row,i)=>`<tr><td><input type="checkbox" data-id="${row.id}" aria-label="Chọn phiên"></td><td>${format(row.started)}<small class="status ${row.online?'online':''}">${row.online?'● Đang online':'Đã thoát'}</small></td>
   <td>${esc(row.site)}<small>${esc(row.campaign || 'Không có chiến dịch')}</small><small>${esc(row.url)}${row.source?' · '+esc(row.source):''}</small></td>
   <td>${esc(row.device)}<small>${esc(row.browser)}</small></td><td>${esc(row.region || 'Chưa xác định')}</td><td>${duration(row)}</td><td>${formLabel(row)}</td><td><button data-replay="${i}">Phát lại</button></td></tr>`).join('') ||
     '<tr><td colspan="8" class="empty">Không tìm thấy phiên phù hợp.</td></tr>'}</tbody></table></div>
-  <div class="pager"><span>${number.format(result.total)} phiên · Trang ${page}/${max}</span><div class="actions"><button data-page="${page-1}" ${page<=1?'disabled':''}>Trước</button><button data-page="${page+1}" ${page>=max?'disabled':''}>Sau</button></div></div></section>`;
+  <div class="pager"><span>${number.format(result.total)} phiên · Trang ${page}/${max}</span><div class="actions"><button data-page="${page-1}" ${page<=1?'disabled':''}>Trước</button><button data-page="${page+1}" ${page>=max?'disabled':''}>Sau</button></div></div>`;
+}
+function scheduleFilters(form, delay=0) {
+  clearTimeout(filterTimer);
+  filterRequest?.abort();
+  if (!form.checkValidity()) {
+    const panel=document.querySelector('#session-results');
+    if (panel) { panel.inert=false; panel.removeAttribute('aria-busy'); }
+    return;
+  }
+  const next=Object.fromEntries(new FormData(form));
+  const panel=document.querySelector('#session-results');
+  if (!panel) return;
+  panel.inert=true;
+  panel.setAttribute('aria-busy','true');
+  const remove=form.querySelector('[data-delete]');
+  if (remove) remove.disabled=true;
+  filterTimer=setTimeout(async()=>{
+    if(!form.isConnected) return;
+    filters=next;
+    page=1;
+    save('ministory.filters',filters);
+    const request=filterRequest=new AbortController();
+    try {
+      const result=await api('sessions?'+query(),{signal:request.signal});
+      if(form.isConnected && !request.signal.aborted) renderSessionResults(result);
+    } catch(error) {
+      if(form.isConnected && !request.signal.aborted) notify(error.message);
+    } finally {
+      if(filterRequest===request) filterRequest=null;
+      if(form.isConnected && !request.signal.aborted) {
+        panel.inert=false;
+        panel.removeAttribute('aria-busy');
+        if (remove) remove.disabled=!panel.querySelector('[data-id]:checked');
+      }
+    }
+  },delay);
 }
 async function websites() {
   const ticket=generation;
@@ -184,6 +225,8 @@ function dialog(title,body,action,label) {
 }
 async function navigate(target) {
   if (!Object.hasOwn(screens,target)) target='overview';
+  clearTimeout(filterTimer);
+  filterRequest?.abort();
   stopReplay(); ++generation; route=target;
   history.replaceState(null,'','#'+target);
   shell();
@@ -359,9 +402,17 @@ app.addEventListener('click',async event=>{
 });
 app.addEventListener('change',event=>{
   const box=event.target;
+  if(box.form?.id==='filters' && box.name) {
+    scheduleFilters(box.form);
+    return;
+  }
   if(box.id==='all') for (const item of app.querySelectorAll('[data-id]')) item.checked=box.checked;
   const remove=app.querySelector('[data-delete]');
   if(remove) remove.disabled=!app.querySelector('[data-id]:checked');
+});
+app.addEventListener('input',event=>{
+  const field=event.target;
+  if(field.form?.id==='filters' && ['search','text','number'].includes(field.type)) scheduleFilters(field.form,250);
 });
 app.addEventListener('submit',async event=>{
   event.preventDefault();
@@ -371,7 +422,7 @@ app.addEventListener('submit',async event=>{
       await api('login',{method:'POST',body:values});loggedIn=true;await navigate(location.hash.slice(1));
     }
     if(form.id==='filters'){
-      filters=values;page=1;save('ministory.filters',filters);await navigate('sessions');
+      scheduleFilters(form);
     }
     if(form.id==='site-form'){
       values.origin=new URL(values.origin).origin;
