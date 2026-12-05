@@ -81,6 +81,8 @@ function filter(p,now) {
   for (const key of ['origin','campaign','device','region']) if (p.has(key)) add('s.'+key+'=?', p.get(key));
   for (const [key,op] of [['from','>='],['to','<']]) if (p.has(key) && Number.isFinite(Number(p.get(key)))) add('s.started'+op+'?',Number(p.get(key)));
   if (p.has('min') && Number.isFinite(Number(p.get('min')))) add('COALESCE(s.ended,s.seen)-s.started>=?', Number(p.get('min'))*1000);
+  if (p.get('viewed')==='yes') clauses.push('s.viewed_at IS NOT NULL');
+  if (p.get('viewed')==='no') clauses.push('s.viewed_at IS NULL');
   if (p.get('online')==='yes') add('s.ended IS NULL AND s.seen>?',now-ONLINE);
   if (p.get('online')==='no') add('(s.ended IS NOT NULL OR s.seen<=?)',now-ONLINE);
   if (Object.hasOwn(labels,p.get('form'))) clauses.push(labels[p.get('form')]);
@@ -153,6 +155,12 @@ async function admin(req,env,url,now) {
         db.prepare('SELECT count(*) total '+from).bind(...args).first()
       ]);
       return json({list,total:total.total,page});
+    }
+    if (req.method==='POST') {
+      const {id}=await readBody(req,4096);
+      if (typeof id!=='string' || !uuid.test(id)) return json({error:'Mã phiên không hợp lệ'},400);
+      const updated=await db.prepare('UPDATE sessions SET viewed_at=COALESCE(viewed_at,?) WHERE id=?').bind(now,id).run();
+      return updated.meta.changes ? json({ok:true}) : json({error:'Không tìm thấy phiên'},404);
     }
     if (req.method==='DELETE') {
       const {ids}=await readBody(req,10000);
