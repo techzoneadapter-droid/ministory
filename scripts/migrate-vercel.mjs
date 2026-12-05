@@ -2,7 +2,7 @@ import { createClient } from '@libsql/client';
 import { readFile } from 'node:fs/promises';
 import { databaseConfig } from '../src/vercel-database.js';
 
-const sqlFiles=['drizzle/0000_ministory.sql','drizzle/0001_rate_limits.sql','scripts/vercel-cleanup.sql'];
+const sqlFiles=['drizzle/0000_ministory.sql','drizzle/0001_rate_limits.sql','scripts/vercel-cleanup.sql','drizzle/0002_session_viewed_at.sql'];
 const verifyExisting=process.argv.includes('--verify-production-data');
 const environment=verifyExisting ? {...process.env,VERCEL_ENV:'production'} : process.env;
 const client=createClient(databaseConfig(environment));
