@@ -1,6 +1,6 @@
 {
   "framework": null,
-  "buildCommand": "npm run build && if [ \"$VERCEL_ENV\" = \"production\" ] && [ -n \"$TURSO_DATABASE_URL\" ] && [ -n \"$TURSO_AUTH_TOKEN\" ]; then npm run db:migrate:vercel; fi",
+  "buildCommand": "npm run build && if [ \"$VERCEL_ENV\" = \"production\" ]; then npm run db:migrate:vercel; fi",
   "outputDirectory": "dist",
   "rewrites": [
     {
