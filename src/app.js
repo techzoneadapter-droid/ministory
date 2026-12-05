@@ -240,6 +240,26 @@ async function navigate(target) {
   }
 }
 
+function replayFormFields(doc) {
+  const fields=[];
+  const elements=doc?.querySelectorAll('form input, form textarea, form select, [role=form] input, [role=form] textarea, [role=form] select, .ladi-form input, .ladi-form textarea, .ladi-form select') ?? [];
+  for (const [index,field] of [...elements].entries()) {
+    const type=field.type?.toLowerCase();
+    if (['hidden','password','file','submit','reset','button','image'].includes(type) ||
+        field.closest('[data-ministory-private], [autocomplete^="cc-"], [autocomplete="one-time-code"]')) continue;
+    const checkable=type==='checkbox' || type==='radio';
+    if (checkable && !field.checked) continue;
+    const label=Array.from(field.labels ?? [], item=>item.textContent.trim()).filter(Boolean).join(' / ') ||
+      field.getAttribute('aria-label') || field.getAttribute('placeholder') || field.name || 'Trường '+(index+1);
+    const value=field.tagName==='SELECT'
+      ? Array.from(field.selectedOptions).filter(option=>option.value).map(option=>option.textContent.trim()).join(', ')
+      : checkable ? (field.value==='on' ? 'Đã chọn' : field.value) : field.value;
+    if (!value?.trim() || /^[•*\s]+$/.test(value) || /(?:\d[ -]*){12,19}/.test(value)) continue;
+    fields.push([label.trim().slice(0,160),value.trim().slice(0,2000)]);
+    if (fields.length>=40) break;
+  }
+  return fields;
+}
 async function openReplay(i) {
   if (i<0 || i>=sessions.length) {
     const next=page+(i<0?-1:1);
@@ -263,7 +283,12 @@ async function openReplay(i) {
   const body=document.querySelector('#body');
   body.innerHTML=heading('Phát lại phiên',esc(row.site)+' · '+format(row.started),'<button data-route="sessions">Về danh sách</button>')+`<section class="panel">
   <p class="session-meta">${esc(row.url)} · ${esc(row.device)} · ${esc(row.region || 'Chưa xác định')} · ${row.width} × ${row.height}</p>
-  <div class="stage"><span id="stage-message" style="color:white">Đang tải bản ghi…</span><div class="mount"></div></div>
+  <div class="replay-layout">
+    <div class="stage"><span id="stage-message" style="color:white">Đang tải bản ghi…</span><div class="mount"></div></div>
+    <aside class="replay-form" aria-labelledby="replay-form-title"><h2 id="replay-form-title">Thông tin điền form</h2>
+      <div id="replay-form-fields"><p class="empty">Chưa có dữ liệu form tại thời điểm này.</p></div>
+    </aside>
+  </div>
   <div class="actions play-controls"><button data-replay="${i-1}" ${i===0 && page===1?'disabled':''}>Phiên trước</button>
   <button id="play" disabled>Phát</button><label>Tốc độ <select id="speed">${[0.5,1,2,4,8,16].map(n=>option(String(n),n+'×','1')).join('')}</select></label>
   <label><input id="skip" type="checkbox" checked> Bỏ qua khoảng nghỉ</label><button id="full">Toàn màn hình</button>
@@ -275,6 +300,18 @@ async function openReplay(i) {
   const play=body.querySelector('#play'), slider=body.querySelector('#seek'), position=body.querySelector('#position');
   const timeline=body.querySelector('.timeline'), controls=body.querySelector('.play-controls');
   const speed=body.querySelector('#speed'), skip=body.querySelector('#skip');
+  const formDetails=body.querySelector('#replay-form-fields');
+  let lastFormMarkup=formDetails.innerHTML;
+  function updateFormDetails() {
+    const fields=replayFormFields(mount.querySelector('iframe')?.contentDocument);
+    const markup=fields.length
+      ? '<dl>'+fields.map(([label,value])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd></div>').join('')+'</dl>'
+      : '<p class="empty">Chưa có dữ liệu form tại thời điểm này.</p>';
+    if (markup!==lastFormMarkup) {
+      formDetails.innerHTML=markup;
+      lastFormMarkup=markup;
+    }
+  }
   const names={filled:'Điền form',submitted:'Bấm gửi',success:'Gửi thành công',failed:'Gửi thất bại'};
   let base, viewport=[row.width||1024,row.height||768], last=0, offset=0, loaded=0, loading=false, wanted=false, seeking=null;
   const time=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')}`;
@@ -363,6 +400,7 @@ async function openReplay(i) {
     if(signal.aborted) return;
     replayTimer=setInterval(()=>{
       if(!replay) return;
+      updateFormDetails();
       if(seeking===null && !slider.matches(':active')){
         offset=Math.min(last,replay.getCurrentTime());
         slider.value=offset;
