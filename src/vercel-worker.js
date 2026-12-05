@@ -4,6 +4,7 @@ import { geolocation, ipAddress } from '@vercel/functions';
 import app from './worker.js';
 import { clean } from './core.js';
 import { database } from './libsql-db.js';
+import { databaseConfig } from './vercel-database.js';
 
 let db;
 function rateLimit(db, namespace, limit, salt) {
@@ -21,11 +22,16 @@ function rateLimit(db, namespace, limit, salt) {
 
 export async function handle(request, environment=process.env, overrideDb) {
   const url = new URL(request.url);
-  const {TURSO_DATABASE_URL,TURSO_AUTH_TOKEN,ADMIN_PASSWORD,SESSION_SECRET,CRON_SECRET} = environment;
-  if (!overrideDb && (!TURSO_DATABASE_URL || !TURSO_AUTH_TOKEN)) {
-    return Response.json({error:'Chưa cấu hình cơ sở dữ liệu ministory'},{status:503});
+  const {ADMIN_PASSWORD,SESSION_SECRET,CRON_SECRET} = environment;
+  let data=overrideDb;
+  if (!data) {
+    try {
+      db ??= database(createClient(databaseConfig(environment)));
+      data=db;
+    } catch {
+      return Response.json({error:'Chưa cấu hình cơ sở dữ liệu ministory'},{status:503});
+    }
   }
-  const data = overrideDb ?? (db ??= database(createClient({url:TURSO_DATABASE_URL,authToken:TURSO_AUTH_TOKEN})));
   if (url.pathname === '/api/cron') {
     const received = Buffer.from(request.headers.get('authorization') || '');
     const required = Buffer.from('Bearer '+CRON_SECRET);
