@@ -50,7 +50,7 @@ async function ingest(req,env,now) {
         !Array.isArray(b.events) || b.events.length>1000) throw new Error();
     meta=metadata(b.url,origin,site.keys.split(',').filter(Boolean));
   } catch { return json({error:'Gói tracking không hợp lệ'},400,headers); }
-  const events=b.events.map(sanitize).filter(event=>event && event.timestamp<=now+60000 && event.timestamp>=now-RETENTION);
+  const events=b.events.map(event=>sanitize(event,origin)).filter(event=>event && event.timestamp<=now+60000 && event.timestamp>=now-RETENTION);
   const flags=EVENTS.map(tag=>Number(events.some(e=>e.type===5 && e.data.tag===tag)));
   const size=n=>Math.max(0,Math.min(10000,Math.trunc(Number(n)||0)));
   const region=[req.cf?.region,req.cf?.city].find(v=>typeof v==='string')?.slice(0,80) || '';
@@ -180,7 +180,7 @@ export default {
       response.headers.set('X-Content-Type-Options','nosniff');
       if (url.pathname!=='/tracker.js') {
         response.headers.set('X-Frame-Options','DENY');
-        response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self' about:; img-src 'self' data:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'");
+        response.headers.set('Content-Security-Policy',"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-src 'self' about:; img-src 'self' data: https:; font-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'self'");
       }
       return response;
     } catch (error) {

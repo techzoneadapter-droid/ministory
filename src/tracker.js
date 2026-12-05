@@ -48,7 +48,7 @@ function setup(config) {
       });
   }
   function emit(original) {
-    const event=sanitize(original);
+    const event=sanitize(original, location.origin);
     if (!event || queue.length>2100) return;
     const size=new TextEncoder().encode(JSON.stringify(event)).length;
     if (size<850_000) queue.push({event,size});
@@ -97,8 +97,8 @@ function setup(config) {
     addEventListener('pagehide',()=>send(true),options);
     document.addEventListener('visibilitychange',()=>{if(document.hidden && queue.length) send();},options);
     stopRecord=record({
-      emit, maskAllInputs:true, blockSelector:'[data-ministory-private], [contenteditable], iframe, video, canvas',
-      maskTextSelector:'*', maskTextFn:text=>text.replace(/\S/g,'•'),
+      emit, maskAllInputs:false, maskInputOptions:{password:true},
+      blockSelector:'[data-ministory-private], input[type=password], [autocomplete^=cc-], [autocomplete=one-time-code], iframe, video, canvas',
       inlineStylesheet:true, recordCanvas:false, collectFonts:false,
       sampling:{mousemove:75,scroll:100,input:'last'}, checkoutEveryNms:120000
     });
