@@ -1,4 +1,4 @@
-const attributes = /^(?:class|id|style|_csstext|width|height|colspan|rowspan|type|checked|disabled|value|open|hidden|dir|role|viewbox|d|fill|stroke|cx|cy|r|x|y|x1|x2|y1|y2|points|rr_width|rr_height|rr_scrollleft|rr_scrolltop)$/i;
+const attributes = /^(?:class|id|style|_csstext|width|height|colspan|rowspan|type|name|for|placeholder|aria-label|autocomplete|checked|disabled|value|open|hidden|dir|role|viewbox|d|fill|stroke|cx|cy|r|x|y|x1|x2|y1|y2|points|rr_width|rr_height|rr_scrollleft|rr_scrolltop)$/i;
 const blocked = /^(?:script|iframe|frame|object|embed|link|meta|base|audio|video|canvas|source)$/i;
 export function mask(text) {
   return String(text || '').replace(/\S/g, '•');
