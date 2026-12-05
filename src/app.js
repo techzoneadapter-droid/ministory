@@ -126,6 +126,7 @@ async function list() {
   ${input('from','Từ ngày (GMT+7)','date')}${input('to','Đến hết ngày (GMT+7)','date')}
   ${input('min','Thời lượng tối thiểu (giây)','number','min="0"')}
   ${select('online','Trạng thái',[['','Tất cả'],['yes','Đang online'],['no','Đã thoát']])}
+  ${select('viewed','Trạng thái xem',[['','Tất cả'],['yes','Đã xem'],['no','Chưa xem']])}
   ${select('form','Tương tác form',[['','Tất cả'],...Object.entries(states)])}
   ${select('sort','Sắp xếp',[['','Mới nhất'],['old','Cũ nhất'],['long','Thời lượng dài nhất']])}
   </div><div class="actions"><button type="button" data-reset>Xóa bộ lọc</button><button type="button" class="danger" data-delete disabled>Xóa phiên đã chọn</button></div></form>
@@ -139,7 +140,7 @@ function renderSessionResults(result) {
   document.querySelector('#session-results').innerHTML=`<div class="table-wrap"><table><thead><tr><th><input type="checkbox" id="all" aria-label="Chọn tất cả phiên"></th><th>Truy cập</th><th>Website / chiến dịch</th><th>Thiết bị</th><th>Khu vực</th><th>Thời lượng</th><th>Form</th><th></th></tr></thead>
   <tbody>${sessions.map((row,i)=>`<tr><td><input type="checkbox" data-id="${row.id}" aria-label="Chọn phiên"></td><td>${format(row.started)}<small class="status ${row.online?'online':''}">${row.online?'● Đang online':'Đã thoát'}</small></td>
   <td>${esc(row.site)}<small>${esc(row.campaign || 'Không có chiến dịch')}</small><small>${esc(row.url)}${row.source?' · '+esc(row.source):''}</small></td>
-  <td>${esc(row.device)}<small>${esc(row.browser)}</small></td><td>${esc(row.region || 'Chưa xác định')}</td><td>${duration(row)}</td><td>${formLabel(row)}</td><td><button data-replay="${i}">Phát lại</button></td></tr>`).join('') ||
+  <td>${esc(row.device)}<small>${esc(row.browser)}</small></td><td>${esc(row.region || 'Chưa xác định')}</td><td>${duration(row)}</td><td>${formLabel(row)}</td><td><button data-replay="${i}">Phát lại</button><small>${row.viewed_at?'Đã xem':'Chưa xem'}</small></td></tr>`).join('') ||
     '<tr><td colspan="8" class="empty">Không tìm thấy phiên phù hợp.</td></tr>'}</tbody></table></div>
   <div class="pager"><span>${number.format(result.total)} phiên · Trang ${page}/${max}</span><div class="actions"><button data-page="${page-1}" ${page<=1?'disabled':''}>Trước</button><button data-page="${page+1}" ${page>=max?'disabled':''}>Sau</button></div></div>`;
 }
@@ -354,6 +355,9 @@ async function openReplay(i) {
         message.hidden=true;play.disabled=false;slider.disabled=false;
         for(const e of initial) mark(e);
         replay.pause(0);
+        if (!row.viewed_at) void api('sessions',{method:'POST',body:{id:row.id}})
+          .then(()=>{row.viewed_at=Date.now();})
+          .catch(()=>{if(!signal.aborted) notify('Chưa lưu được trạng thái đã xem');});
       } else if(replay) {
         for(const e of events){replay.addEvent(e);mark(e);}
         if(wanted && !replay.isPlaying() && seeking===null && last>offset) replay.play(offset);
