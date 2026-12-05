@@ -23,7 +23,8 @@ function imageSource(value, origin) {
           !Number.isInteger(quality) || quality<1 || quality>100) return '';
       url.search = new URLSearchParams({url:original.origin===origin?new URL(source).pathname:source,w:width,q:quality}).toString();
     } else {
-      if (!/\.(?:avif|gif|jpe?g|png|svg|webp|ico)$/i.test(url.pathname)) return '';
+      if (!/\.(?:avif|gif|jpe?g|png|svg|webp|ico)$/i.test(url.pathname) &&
+          !/^\/api\/public\/images\/[a-f0-9]{64}$/i.test(url.pathname)) return '';
       url.search = '';
     }
     url.hash = '';
@@ -31,6 +32,7 @@ function imageSource(value, origin) {
   } catch { return ''; }
 }
 function visibleText(value, origin) {
+  if (value==='SCRIPT_PLACEHOLDER') return '';
   if (!origin) return mask(value);
   return String(value || '').slice(0,12000);
 }

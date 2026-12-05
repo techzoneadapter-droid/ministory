@@ -101,6 +101,9 @@ function setup(config) {
     const size=new TextEncoder().encode(JSON.stringify(event)).length;
     if (size<850_000) queue.push({event,size});
     if (queue.length>=100 && !started) send();
+    if (event.type===3 && event.data.source===5 && !flush) {
+      flush=setTimeout(()=>{flush=null;send();},1500);
+    }
   }
   function signal(name) {
     if (!running || end) return;
@@ -109,7 +112,7 @@ function setup(config) {
     signals.set(name,now);
     emit({type:5,timestamp:now,data:{tag:name}});
     clearTimeout(flush);
-    flush=setTimeout(()=>send(),500);
+    flush=setTimeout(()=>{flush=null;send();},500);
   }
   function halt() {
     if (!running) return;
@@ -118,6 +121,7 @@ function setup(config) {
     listeners.abort();
     clearInterval(timer);
     clearTimeout(flush);
+    flush=null;
   }
   function start() {
     if (running || !allowed()) return;
@@ -150,7 +154,7 @@ function setup(config) {
       emit, maskAllInputs:false, maskInputOptions:{password:true},
       blockSelector:'[data-ministory-private], input[type=password], [autocomplete^=cc-], [autocomplete=one-time-code], iframe, video, canvas',
       inlineStylesheet:true, recordCanvas:false, collectFonts:false,
-      sampling:{mousemove:75,scroll:100,input:'last'}, checkoutEveryNms:120000
+      sampling:{mousemove:75,scroll:100,input:'all'}, checkoutEveryNms:120000
     });
     timer=setInterval(()=>{
       if (seq>=2490) { send(true); return; }
