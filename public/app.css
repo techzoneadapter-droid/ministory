@@ -15,3 +15,14 @@
 @media(max-width:1100px){.shell{grid-template-columns:194px minmax(0,1fr)}.body{padding:23px}.top{padding:0 23px}.cards{grid-template-columns:repeat(3,minmax(0,1fr))}.metric{min-height:124px}.overview-hero{align-items:flex-start}.hero-actions{align-self:flex-end}}
 @media(max-width:680px){.shell{display:block}.sidebar{height:auto;padding:14px 12px 10px;gap:14px}.sidebar .brand{padding-left:5px;font-size:22px}.nav-footer{display:none}.nav{display:flex;gap:6px;scrollbar-width:none}.nav button{min-height:38px;padding:7px 9px;font-size:12px;gap:6px}.nav button svg{width:15px}.top{padding:0 12px;height:56px}.breadcrumb{gap:8px}.breadcrumb span{display:none}.body{padding:15px 12px 30px}.overview-hero{display:grid;gap:17px;padding:20px;margin-bottom:14px}.hero-actions{justify-content:flex-start}.cards{gap:8px;margin-bottom:14px}.metric,.metric:first-child{min-height:112px;padding:10px}.metric strong{font-size:25px}.metric .metric-label{font-size:11px}.metric .metric-icon{width:29px;height:29px}.metric .metric-icon svg{width:16px}.panel{padding:15px}.panels{gap:12px}}
 @media(prefers-reduced-motion:reduce){.metric{transition:none}}
+
+.replay-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,285px);gap:14px}
+.replay-form{min-width:0;max-height:min(60vh,640px);overflow:auto;background:var(--canvas);border:1px solid var(--line);border-radius:12px;padding:15px}
+.replay-form h2{font-size:15px;margin:0 0 10px}
+.replay-form .empty{padding:2px 0;margin:0;line-height:1.5}
+.replay-form dl{margin:0}
+.replay-form dl>div{padding:9px 0;border-bottom:1px solid var(--line)}
+.replay-form dl>div:last-child{border-bottom:0}
+.replay-form dt{font-size:13px;font-weight:600;color:var(--muted);overflow-wrap:anywhere}
+.replay-form dd{margin:4px 0 0;font-size:14px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:900px){.replay-layout{grid-template-columns:1fr}.replay-form{max-height:250px}}
