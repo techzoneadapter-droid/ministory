@@ -85,9 +85,9 @@ Nhánh GitHub này có Vercel Functions và dùng Turso (libSQL) để lưu bề
 
 1. Tại Vercel, chọn **Add New → Project**, rồi **Import** repo ministory. Framework **Other**, thư mục gốc mặc định. Build và output đã có trong `vercel.json`.
 2. Đặt các biến Production sau trực tiếp trong dashboard Vercel. Mọi giá trị bí mật phải lưu dưới dạng Sensitive.
-   - `TURSO_DATABASE_URL` và `TURSO_AUTH_TOKEN` từ database riêng.
+   - `MINISTORY_DATABASE_URL` và `MINISTORY_DATABASE_AUTH_TOKEN` từ một database Turso cố định. Thêm thủ công vào Production bằng database đã chọn để giữ dữ liệu qua các lần deploy. Hai biến Turso do Marketplace cấp cho từng deployment chỉ dùng cho môi trường thử nghiệm.
    - `ADMIN_PASSWORD` do bạn chọn, tối thiểu 16 ký tự.
    - `SESSION_SECRET` và `CRON_SECRET` là hai khóa ngẫu nhiên khác nhau, ít nhất 32 ký tự.
-3. Bật **Automatically expose System Environment Variables** trong phần Environment Variables. Build Production chạy migration tự động khi có hai biến Turso. Có thể chạy migration thủ công bằng `node --env-file=.env.local scripts/migrate-vercel.mjs` nếu cần.
+3. Bật **Automatically expose System Environment Variables** trong phần Environment Variables. Build Production chạy migration tự động với hai biến Turso cố định. Có thể chạy migration thủ công bằng `node --env-file=.env.local scripts/migrate-vercel.mjs` nếu cần.
 4. Redeploy bản mới nhất sau khi lưu biến môi trường, thử đăng nhập, thêm một website thử nghiệm và kiểm tra một phiên. Khi chuyển tracking của website thật, sao chép thẻ script từ dashboard Vercel để nó trỏ đúng domain mới.
 5. Cron Vercel kiểm tra lúc 07:00 giờ Việt Nam mỗi ngày. Tác vụ dùng khóa `CRON_SECRET` và chỉ dọn một lần mỗi chu kỳ 48 giờ. Phiên đủ 48 giờ kể từ khi kết thúc mới đủ điều kiện xóa.
