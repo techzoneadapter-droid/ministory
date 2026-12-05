@@ -3,14 +3,21 @@ const blocked = /^(?:script|iframe|frame|object|embed|link|meta|base|audio|video
 export function mask(text) {
   return String(text || '').replace(/\S/g, '•');
 }
-function css(text) {
-  return String(text).replace(/@import[^;{}]*(?:;|$)/gi, '').replace(/url\s*\([^)]*\)/gi, 'none').replace(/content\s*:[^;}]*/gi, 'content:none');
+function css(text, origin) {
+  return String(text)
+    .replace(/@import[^;{}]*(?:;|$)/gi, '')
+    .replace(/url\s*\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*?))\s*\)/gi, (_match,a,b,c)=>{
+      const value=imageSource((a??b??c).trim(),origin);
+      return value ? 'url('+JSON.stringify(value)+')' : 'none';
+    })
+    .replace(/content\s*:[^;}]*/gi, 'content:none');
 }
 function imageSource(value, origin) {
   if (typeof value !== 'string' || !origin || value.length > 1500) return '';
   try {
     const url = new URL(value, origin);
-    if (url.protocol !== 'https:' || url.origin !== origin || url.username || url.password) return '';
+    const ladi = url.hostname==='w.ladicdn.com' && url.port==='';
+    if (url.protocol !== 'https:' || (url.origin !== origin && !ladi) || url.username || url.password) return '';
     if (url.pathname === '/_next/image') {
       const raw = url.searchParams.get('url');
       if (!raw || new URL(raw, origin).pathname === '/_next/image') return '';
@@ -40,16 +47,16 @@ function fieldValue(value, origin) {
   const text=String(value ?? '').slice(0,2000);
   return origin && !/(?:\d[ -]*){12,19}/.test(text) ? text : '';
 }
-function attr(values, origin, fieldOrigin = '') {
+function attr(values, origin, fieldOrigin = '', allowImageSrc = true) {
   const result = Object.fromEntries(Object.entries(values || {}).filter(([name,value]) =>
     attributes.test(name) && ['string','number','boolean'].includes(typeof value) &&
     (name !== 'type' || /^[a-z-]{1,24}$/i.test(String(value)))
-  ).map(([name,value]) => [name,(name === 'style' || name === '_cssText') ? css(value) : value]));
+  ).map(([name,value]) => [name,(name === 'style' || name === '_cssText') ? css(value,origin) : value]));
   if (Object.hasOwn(result,'value')) {
     if (!fieldOrigin || String(values.type).toLowerCase()==='password') delete result.value;
     else result.value=fieldValue(result.value,fieldOrigin);
   }
-  const src=imageSource(values?.src,origin);
+  const src=allowImageSrc ? imageSource(values?.src,origin) : '';
   if (src) result.src=src;
   return result;
 }
@@ -61,11 +68,11 @@ function node(n, style = false, depth = 0, origin = '') {
   if (n.type === 2) {
     const originalTag=n.tagName==='link' && typeof n.attributes?._cssText==='string' ? 'style' : n.tagName;
     const tag = /^[a-z][a-z0-9-]{0,50}$/i.test(originalTag) && !blocked.test(originalTag) ? originalTag : 'div';
-    return { ...result, tagName:tag, attributes:attr(n.attributes,tag==='img'?origin:'',['input','textarea','select','option'].includes(tag)?origin:''),
+    return { ...result, tagName:tag, attributes:attr(n.attributes,origin,['input','textarea','select','option'].includes(tag)?origin:'',tag==='img'),
       childNodes:tag === n.tagName ? children(n,tag === 'style',depth,origin) : [] };
   }
   if (n.type === 0) return { ...result, childNodes:children(n,false,depth,origin) };
-  return { ...result, textContent:style ? css(n.textContent) : visibleText(n.textContent,origin) };
+  return { ...result, textContent:style ? css(n.textContent,origin) : visibleText(n.textContent,origin) };
 }
 function children(n,style,depth,origin) {
   return (Array.isArray(n.childNodes) ? n.childNodes : []).map(child => node(child,style,depth+1,origin)).filter(Boolean);
